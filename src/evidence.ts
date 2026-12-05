@@ -38,6 +38,8 @@ export class Ledger {
   evidence: Evidence[] = [];
   facts: Fact[] = [];
   private factByKey = new Map<string, Fact>();
+  // Ids only ever grow, so a dropped fact's id is never reused by a new one.
+  private nextFact = 1;
 
   async record(e: Omit<Evidence, "id" | "sha256" | "fetchedAt"> & { raw: string }): Promise<Evidence> {
     const { raw, ...rest } = e;
@@ -71,6 +73,16 @@ export class Ledger {
     return this.add(key, { label, value, unit, evidence: [], formula: "set in policy" });
   }
 
+  /** Take out facts nothing cites any more (superseded by a re-plan). */
+  drop(keys: string[]) {
+    for (const k of keys) {
+      const f = this.factByKey.get(k);
+      if (!f) continue;
+      this.factByKey.delete(k);
+      this.facts = this.facts.filter((x) => x !== f);
+    }
+  }
+
   get(key: string): Fact | undefined {
     return this.factByKey.get(key);
   }
@@ -79,7 +91,7 @@ export class Ledger {
     if (!Number.isFinite(f.value)) throw new Error(`Fact ${key} (${f.label}) is not a finite number`);
     const existing = this.factByKey.get(key);
     if (existing) return existing;
-    const fact: Fact = { id: `F${this.facts.length + 1}`, ...f };
+    const fact: Fact = { id: `F${this.nextFact++}`, ...f };
     this.facts.push(fact);
     this.factByKey.set(key, fact);
     return fact;

@@ -66,6 +66,7 @@ export interface Leg {
   sellUsd: Fact;
   sellAmount: Fact;
   limitedByLiquidity: boolean;
+  limitedByRoute?: boolean; // cut to the largest size a compact swap route can fill
 }
 
 export interface Assessment {
@@ -221,19 +222,31 @@ export function assess(ledger: Ledger, holdings: Holding[], policy: Policy): Ass
     if (w) w.formula = "computed by the planner: excess over the cap, then the runway gap, most liquid asset first";
   }
 
+  const a: Assessment = { total, stable, runway, checks, legs };
+  settle(ledger, a, burn, minRunway, "");
+  return a;
+}
+
+/** Runway after the plan, and a plain statement when selling can't restore it. */
+function settle(ledger: Ledger, a: Assessment, burn: Fact, minRunway: Fact, v: string) {
+  const { stable, runway, legs, checks } = a;
   let after: Assessment["after"];
   if (legs.length) {
     const sold = legs.map((l) => l.sellUsd);
-    const stableAfter = ledger.derive("after.stable", "Stablecoins after the plan", "usd", [stable, ...sold], ["$1", ...sold.map((_, i) => `$${i + 2}`)].join(" + "), (...v) => v.reduce((a, b) => a + b, 0));
-    const runwayAfter = ledger.derive("after.runway", "Runway after the plan", "months", [stableAfter, burn], "$1 ÷ $2", (s, b) => (b > 0 ? s / b : 999));
+    const stableAfter = ledger.derive(`after.stable${v}`, "Stablecoins after the plan", "usd", [stable, ...sold], ["$1", ...sold.map((_, i) => `$${i + 2}`)].join(" + "), (...x) => x.reduce((p, q) => p + q, 0));
+    const runwayAfter = ledger.derive(`after.runway${v}`, "Runway after the plan", "months", [stableAfter, burn], "$1 ÷ $2", (s2, b) => (b > 0 ? s2 / b : 999));
     after = { runway: runwayAfter, stable: stableAfter };
   }
-  // Say plainly when selling can't restore runway.
+  a.after = after;
   if (runway.value < minRunway.value) {
     const target = ledger.derive("runway.target", "Stablecoins the policy floor needs", "usd", [minRunway, burn], "$1 × $2", (m, b) => m * b);
     const reach = after?.runway ?? runway;
     const ok = reach.value >= minRunway.value - 1e-9;
-    const gap = ledger.derive("runway.gap", "Stablecoin gap left after the plan", "usd", [target, after?.stable ?? stable], "max(0, $1 − $2)", (t, s2) => Math.max(0, t - s2));
+    const gap = ledger.derive(`runway.gap${v}`, "Stablecoin gap left after the plan", "usd", [target, after?.stable ?? stable], "max(0, $1 − $2)", (t, s2) => Math.max(0, t - s2));
+    const why = [
+      legs.some((l) => l.limitedByLiquidity) && "some sales are capped by liquidity",
+      legs.some((l) => l.limitedByRoute) && "some sales are cut to what one Squads transaction can route",
+    ].filter(Boolean) as string[];
     checks.push({
       id: "runway.after",
       rule: "Runway after plan",
@@ -241,10 +254,18 @@ export function assess(ledger: Ledger, holdings: Holding[], policy: Policy): Ass
       text: ok
         ? `The proposed sales restore runway to ${ref(reach)}.`
         : legs.length
-          ? `Even after the proposed sales, runway reaches only ${ref(reach)}. Selling cannot close the remaining ${ref(gap)} gap (${legs.some((l) => l.limitedByLiquidity) ? "some sales are capped by liquidity" : "there isn't enough sellable non-stable value"}, and stablecoins are never sold); the team needs new funds or a lower burn.`
+          ? `Even after the proposed sales, runway reaches only ${ref(reach)}. This run's sales cannot close the remaining ${ref(gap)} gap (${why.length ? why.join("; ") : "there isn't enough sellable non-stable value"}, and stablecoins are never sold); the team needs new funds or a lower burn, or further sales in later runs.`
           : `There is nothing liquid to sell, so runway stays at ${ref(reach)}; the ${ref(gap)} gap needs new funds or a lower burn.`,
       facts: [reach.id, gap.id, target.id],
     });
   }
-  return { total, stable, runway, checks, legs, after };
+}
+
+/** Recompute the outcome after legs were resized (e.g. cut to what a route can fill). */
+export function resettle(ledger: Ledger, a: Assessment) {
+  const burn = ledger.get("policy.burn")!;
+  const minRunway = ledger.get("policy.runway")!;
+  a.checks = a.checks.filter((c) => c.id !== "runway.after");
+  ledger.drop(["after.stable", "after.runway", "runway.gap"]);
+  settle(ledger, a, burn, minRunway, ".r");
 }

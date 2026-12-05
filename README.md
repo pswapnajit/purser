@@ -94,7 +94,7 @@ Then:
 npm run dev
 ```
 
-Open http://localhost:8787 and press **A 2-of-4 Squads treasury**, or paste any Squads multisig address.
+Open http://localhost:8787 and press **A 2-of-11 treasury, 90% in one token**, or paste any Squads multisig address.
 
 For the full setup, fill in `.dev.vars`:
 

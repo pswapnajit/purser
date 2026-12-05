@@ -111,8 +111,10 @@ export async function readHoldings(rpc: SolanaRpc, owner: string): Promise<{ sol
       `${programId === TOKEN_2022 ? "Token-2022" : "SPL token"} accounts of ${short(owner)}`,
     );
     result.value.forEach((acc: any, i: number) => {
-      const info = acc.account.data.parsed.info;
-      const amt = info.tokenAmount;
+      // An account the RPC can't parse (unusual Token-2022 extensions) comes back as raw bytes: skip it.
+      const info = acc.account?.data?.parsed?.info;
+      const amt = info?.tokenAmount;
+      if (!info?.mint || !amt) return;
       const ui = Number(amt.uiAmountString ?? amt.uiAmount ?? 0);
       if (ui > 0) {
         tokens.push({

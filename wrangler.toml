@@ -16,6 +16,6 @@ id = "b33500cef04047d6a4b0357d6348da2a"
 crons = ["*/30 * * * *"]
 
 [vars]
-COINGECKO_PLAN = "pro"          # pro | demo | public (public = keyless GeckoTerminal, dev only)
+COINGECKO_PLAN = "demo"         # pro | demo | public (public = keyless GeckoTerminal, dev only)
 SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com"
 ANTHROPIC_MODEL = "claude-haiku-5-5"

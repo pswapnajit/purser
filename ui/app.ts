@@ -7,7 +7,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 
 const SAMPLES = [
-  { label: "A 2-of-4 Squads treasury", address: "Ac4kuPo5LBjiUDGQesW3F9cZfex6EKSFYsWocyVpEgVq", policy: { monthlyBurnUsd: 120000 } },
+  { label: "A 2-of-11 treasury, 90% in one token", address: "G3xMKNDoBGSAdhrJZCtytbc9jhACVLzEmhFDKXCy4a4Z", policy: { monthlyBurnUsd: 100000 } },
+  { label: "A sale the price guard blocks", address: "BQsDWkL417U4tVE2sDnPks469pKdm6YzFgKH77doiEjF", policy: { monthlyBurnUsd: 100000 } },
+  { label: "A 2-of-4 treasury", address: "Ac4kuPo5LBjiUDGQesW3F9cZfex6EKSFYsWocyVpEgVq", policy: { monthlyBurnUsd: 120000 } },
 ];
 
 let current: Run | null = null;
@@ -117,7 +119,7 @@ function show(r: Run) {
   const rejected = r.note.attempts.filter((x) => !x.ok).length;
   $("#note-meta").textContent =
     (r.note.source === "model" ? `Written by ${r.note.model}; numbers filled in from the facts table.` : "Written from Purser's template (no model key set, or the model's drafts failed verification).") +
-    (rejected ? ` The verifier rejected ${rejected} draft${rejected > 1 ? "s" : ""} first: ${esc(r.note.attempts.find((x) => !x.ok)!.problems.join("; "))}.` : "") +
+    (rejected ? ` The verifier rejected ${rejected} draft${rejected > 1 ? "s" : ""} first: ${r.note.attempts.find((x) => !x.ok)!.problems.join("; ")}.` : "") +
     " Click any number to see where it came from.";
 
   // Legs

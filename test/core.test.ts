@@ -100,3 +100,25 @@ test("policy parsing ignores junk and keeps defaults", () => {
   assert.equal(p.maxAssetPct, DEFAULT_POLICY.maxAssetPct);
   assert.equal(p.minRunwayMonths, DEFAULT_POLICY.minRunwayMonths);
 });
+
+test("a sale the price guard blocked is never called proposed", async () => {
+  const { L, holdings, a, policy } = await fixture({ usdc: 20_000, jup: 600_000, sol: 200 });
+  const snap: any = { facts: L.facts, holdings, assessment: a, policy };
+  const dev = L.policy("policy.dev", "Max quote shortfall (policy)", 1.5, "pct");
+  const blocked = a.legs.map((l) => ({ ok: false, deviation: L.policy(`d.${l.mint}`, "shortfall", 3, "pct"), minOut: l.sellUsd, quoteUsd: l.sellUsd, noRoute: false }));
+  const t = templateNote(snap, blocked, dev);
+  assert.doesNotMatch(t, /Proposed for your approval/);
+  assert.match(t, /Not proposed/);
+  assert.ok(verifyNote(t, { facts: L.facts, holdings }).ok);
+});
+
+test("fact ids stay unique after a re-plan drops facts", async () => {
+  const L = new Ledger();
+  const a = L.policy("a", "A", 1, "usd");
+  L.policy("b", "B", 2, "usd");
+  L.drop(["b"]);
+  const c = L.policy("c", "C", 3, "usd");
+  assert.notEqual(c.id, a.id);
+  assert.equal(new Set(L.facts.map((f) => f.id)).size, L.facts.length);
+  assert.ok(!L.facts.some((f) => f.id === "F2"));
+});

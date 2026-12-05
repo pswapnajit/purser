@@ -32,7 +32,7 @@ export function verifyNote(text: string, snap: Pick<Snapshot, "facts" | "holding
   if (digits) problems.push(`types numbers itself: ${digits.slice(0, 5).join(", ")}`);
   if (/[$%]/.test(stripped)) problems.push("uses $ or % outside a placeholder");
   // Upper-case tickers must be tokens the treasury holds (or common words).
-  const symbols = new Set(snap.holdings.map((h) => h.symbol.toUpperCase()));
+  const symbols = new Set(snap.holdings.flatMap((h) => [h.symbol.toUpperCase(), ...h.symbol.toUpperCase().split(/[^A-Z0-9]+/)]));
   const allowed = new Set(["USD", "DEX", "DAO", "OK", "I", "A", "SOL", "SPL", "API", "GT"]);
   const tickers = stripped.match(/\b[A-Z][A-Z0-9]{2,9}\b/g) ?? [];
   for (const t of tickers) if (!symbols.has(t) && !allowed.has(t)) problems.push(`mentions ${t}, which the treasury doesn't hold`);
@@ -46,7 +46,25 @@ export function render(text: string, facts: Fact[]): string {
   return text.replace(/\{(F\d+)\}/g, (m, id) => (byId.has(id) ? fmt(byId.get(id)!) : m));
 }
 
-export function templateNote(snap: Snapshot): string {
+/** What the price guard decided for each planned sale (same order as the legs). */
+export interface NoteGuard {
+  ok: boolean;
+  deviation: Fact;
+  minOut: Fact;
+  quoteUsd: Fact;
+  noRoute: boolean;
+}
+
+/** One line per planned sale saying whether signers can propose it. Placeholders only. */
+export function legStatus(snap: Snapshot, guards: NoteGuard[] | undefined, i: number, devLimit?: Fact): string {
+  const g = guards?.[i];
+  if (!g) return "";
+  if (g.ok) return `Ready to propose: best Jupiter quote {${g.quoteUsd.id}}, {${g.deviation.id}} below the CoinGecko value, onchain minimum {${g.minOut.id}}.`;
+  if (g.noRoute) return "Blocked: no swap route fits in one Squads transaction, so Purser does not propose it this run.";
+  return `Blocked by the price guard: the best route pays {${g.deviation.id}} less than the CoinGecko value${devLimit ? `, beyond the {${devLimit.id}} limit` : ""}, so Purser does not propose it this run.`;
+}
+
+export function templateNote(snap: Snapshot, guards?: NoteGuard[], devLimit?: Fact): string {
   const a = snap.assessment;
   const breaches = a.checks.filter((c) => c.status === "breach");
   const warns = a.checks.filter((c) => c.status === "warn" && c.rule === "Token risk");
@@ -55,24 +73,23 @@ export function templateNote(snap: Snapshot): string {
   if (!breaches.length) parts.push("Every policy check passes, so no action is proposed.");
   else {
     parts.push(`${breaches.length === 1 ? "One check fails" : "Several checks fail"}: ${breaches.map((b) => b.text).join(" ")}`);
-    if (a.legs.length) {
-      parts.push(
-        "Proposed: " +
-          a.legs.map((l) => `sell {${l.sellAmount.id}} ${l.symbol} (about {${l.sellUsd.id}}) for USDC`).join("; ") +
-          ".",
-      );
-      if (a.after && !a.checks.some((c) => c.id === "runway.after")) parts.push(`That takes runway to {${a.after.runway.id}}.`);
-    }
+    const sale = (i: number) => `sell {${a.legs[i].sellAmount.id}} ${a.legs[i].symbol} (about {${a.legs[i].sellUsd.id}}) for USDC`;
+    const idx = a.legs.map((_, i) => i);
+    const ready = guards ? idx.filter((i) => guards[i]?.ok) : idx;
+    const blocked = guards ? idx.filter((i) => !guards[i]?.ok) : [];
+    if (ready.length) parts.push("Proposed for your approval in Squads: " + ready.map(sale).join("; ") + ".");
+    for (const i of blocked) parts.push(`Not proposed: ${sale(i)}. ${legStatus(snap, guards, i, devLimit).replace(/^Blocked by the price guard: t/, "T").replace(/^Blocked: n/, "N")}`);
+    if (a.after && ready.length && !a.checks.some((c) => c.id === "runway.after")) parts.push(`That takes runway to {${a.after.runway.id}}.`);
   }
   if (warns.length) parts.push("Also note: " + warns.map((w) => w.text).join(" "));
   return parts.join(" ");
 }
 
-export function promptFor(snap: Snapshot): string {
+export function promptFor(snap: Snapshot, guards?: NoteGuard[], devLimit?: Fact): string {
   const a = snap.assessment;
   const factLines = snap.facts.map((f) => `${f.id} | ${f.label} | ${fmt(f)}`).join("\n");
   const checks = a.checks.map((c) => `- [${c.status}] ${c.rule}: ${c.text}`).join("\n");
-  const legs = a.legs.map((l) => `- sell {${l.sellAmount.id}} ${l.symbol} ≈ {${l.sellUsd.id}} for USDC. ${l.reason}`).join("\n") || "- none";
+  const legs = a.legs.map((l, i) => `- sell {${l.sellAmount.id}} ${l.symbol} ≈ {${l.sellUsd.id}} for USDC. ${l.reason} ${legStatus(snap, guards, i, devLimit)}`).join("\n") || "- none";
   return `You are Purser, the treasury officer for a team whose money sits in a ${snap.account.kind === "squads" ? "Squads multisig" : "Solana wallet"}.
 Write a short note (60 to 130 words) to the signers about the treasury right now.
 
@@ -81,6 +98,7 @@ Hard rules:
 - Use only facts from the table, checks and plan below. Don't speculate about prices or news.
 - Mention only tokens that appear below.
 - Lead with what needs a decision. If nothing fails, say so plainly.
+- Only a sale marked Ready is proposed for approval. Say plainly that a Blocked sale is not proposed, and why.
 - Plain sentences, no headings, no bullet points, no greeting or sign-off.
 
 Facts table (id | meaning | value shown):
@@ -89,15 +107,15 @@ ${factLines}
 Policy checks:
 ${checks}
 
-Proposed sales (the signers approve or reject them in Squads):
+Planned sales (Ready ones go to the signers in Squads; Blocked ones do not):
 ${legs}`;
 }
 
-export async function writeNote(snap: Snapshot, opts: { apiKey?: string; model: string; fetchImpl?: typeof fetch }): Promise<NoteResult> {
+export async function writeNote(snap: Snapshot, opts: { apiKey?: string; model: string; fetchImpl?: typeof fetch; guards?: NoteGuard[]; devLimit?: Fact }): Promise<NoteResult> {
   const attempts: NoteResult["attempts"] = [];
   if (opts.apiKey) {
     const client = new Anthropic({ apiKey: opts.apiKey, fetch: opts.fetchImpl, maxRetries: 1, timeout: 45_000 });
-    let messages: Anthropic.MessageParam[] = [{ role: "user", content: promptFor(snap) }];
+    let messages: Anthropic.MessageParam[] = [{ role: "user", content: promptFor(snap, opts.guards, opts.devLimit) }];
     for (let i = 0; i < 2; i++) {
       try {
         // Haiku 5.5 thinks by default; low effort plus headroom keeps the note fast and complete.
@@ -126,6 +144,6 @@ export async function writeNote(snap: Snapshot, opts: { apiKey?: string; model: 
       }
     }
   }
-  const text = templateNote(snap);
+  const text = templateNote(snap, opts.guards, opts.devLimit);
   return { text, source: "template", verification: verifyNote(text, snap), attempts };
 }
