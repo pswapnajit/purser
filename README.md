@@ -114,7 +114,7 @@ npm test && npm run check
 ### Deploy your own
 
 ```bash
-npx wrangler kv namespace create JOURNAL   # put the id in wrangler.toml
+npx wrangler kv namespace create JOURNAL   # replace the JOURNAL id in wrangler.toml with yours
 npx wrangler secret put COINGECKO_API_KEY
 npx wrangler secret put HELIUS_API_KEY
 npx wrangler secret put ANTHROPIC_API_KEY
