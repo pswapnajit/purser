@@ -5,7 +5,7 @@
 Purser is an AI agent for teams whose money sits in a [Squads](https://squads.so) multisig on Solana. You give it a multisig address and a policy: monthly burn, minimum runway, maximum exposure to one token, peg tolerance. It prices every holding with CoinGecko onchain data and tests the policy. When a rule breaks, it drafts a sized sale that is checked against the CoinGecko price, and puts it in front of your signers as a Squads proposal. Nothing moves until the multisig approves.
 
 - **Live app:** https://purser.alibi-line.workers.dev
-- **Demo video (3 min):** _link added on submission_
+- **Demo video (2 min):** https://youtu.be/8TS9wwK9BBM
 - Built for the Long Tail hackathon (CoinGecko API × Superteam), AI Agents track. Everything here was built from 1 Dec 2026.
 
 ![Purser's verdict on a real Squads treasury](docs/run.png)

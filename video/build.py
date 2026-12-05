@@ -56,7 +56,7 @@ for k, (a, b, c) in enumerate(cues):
 for i in range(nv):
     ms = int(starts[i] * 1000); f += f"[{i + 1}:a]adelay={ms}|{ms},apad[a{i}];"
 f += ''.join(f'[a{i}]' for i in range(nv)) + f"amix=inputs={nv}:normalize=0,atrim=0:{total:.2f},loudnorm=I=-16:TP=-1.5[aout]"
-cmd += ['-filter_complex', f, '-map', f'[{prev}]', '-map', '[aout]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24',
+cmd += ['-filter_complex', f, '-map', f'[{prev}]', '-map', '[aout]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26',
         '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', 'purser-demo.mp4']
 subprocess.run(cmd, check=True)
 print(len(cues), 'cues', f'{total:.1f}s', 'cuts', [(round(a,1), round(b,1)) for a, b in cuts])
