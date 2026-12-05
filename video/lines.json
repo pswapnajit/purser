@@ -1,0 +1,12 @@
+[
+ ["hero", "Most startup and DAO treasuries on Solana sit in a Squads multisig, and nobody's full-time job is watching them. This is Purser: a treasury officer that can propose, but never spend."],
+ ["run", "I give it a real multisig from mainnet: eleven signers, two to approve, and a policy of a hundred thousand dollars a month in burn. Purser decodes the multisig onchain, reads the vault, and prices every holding with CoinGecko's onchain API."],
+ ["verdict", "The verdict: action needed. Stablecoins cover under three months of runway, and one token is about ninety percent of the treasury."],
+ ["note", "Claude wrote this note, but it never typed a single number. It writes placeholders, and a verifier fills each one from a facts table. A draft that types a digit, or names a token the vault doesn't hold, is rejected."],
+ ["fact", "Click any number to see where it came from: the formula, its inputs, and the exact CoinGecko or Solana response it was read from, with its SHA-256 hash."],
+ ["sale", "Here is the sale it drafts. It is sized to the policy, capped at two percent of the token's DEX liquidity, and cut to what one Squads transaction can route. Then the price guard compares the best Jupiter quote with the CoinGecko price. The onchain minimum output stays at or above the CoinGecko floor, and the exact swap is simulated from the vault."],
+ ["propose", "A signer proposes it from their wallet, or from a Blink pasted in the team chat. Purser can only create the proposal. Nothing moves until the multisig approves."],
+ ["checks", "It also says what it can't fix. Even after this sale runway is short, so it names the remaining gap instead of pretending."],
+ ["blocked", "And when the market is bad, it holds back. This treasury is all ORCA, and the best route pays too far below CoinGecko, so the sale is blocked and the note says plainly that nothing goes to the signers."],
+ ["end", "Every thirty minutes a Cloudflare cron re-checks the treasuries it watches and alerts the team when one needs action. Purser: CoinGecko data, Squads on Solana, and an agent you can audit."]
+]

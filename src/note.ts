@@ -27,7 +27,9 @@ export function verifyNote(text: string, snap: Pick<Snapshot, "facts" | "holding
   const ids = new Set(snap.facts.map((f) => f.id));
   const used = [...text.matchAll(/\{(F\d+)\}/g)].map((m) => m[1]);
   for (const id of used) if (!ids.has(id)) problems.push(`cites ${id}, which is not in the facts table`);
-  const stripped = text.replace(/\{F\d+\}/g, "");
+  let stripped = text.replace(/\{F\d+\}/g, "");
+  // Names of held tokens may contain digits (e.g. a short address like B9t9…); they are not typed figures.
+  for (const h of snap.holdings) if (/\d/.test(h.symbol)) stripped = stripped.split(h.symbol).join("");
   const digits = stripped.match(/[^\s]*\d[^\s]*/g);
   if (digits) problems.push(`types numbers itself: ${digits.slice(0, 5).join(", ")}`);
   if (/[$%]/.test(stripped)) problems.push("uses $ or % outside a placeholder");
@@ -59,9 +61,9 @@ export interface NoteGuard {
 export function legStatus(snap: Snapshot, guards: NoteGuard[] | undefined, i: number, devLimit?: Fact): string {
   const g = guards?.[i];
   if (!g) return "";
-  if (g.ok) return `Ready to propose: best Jupiter quote {${g.quoteUsd.id}}, {${g.deviation.id}} below the CoinGecko value, onchain minimum {${g.minOut.id}}.`;
-  if (g.noRoute) return "Blocked: no swap route fits in one Squads transaction, so Purser does not propose it this run.";
-  return `Blocked by the price guard: the best route pays {${g.deviation.id}} less than the CoinGecko value${devLimit ? `, beyond the {${devLimit.id}} limit` : ""}, so Purser does not propose it this run.`;
+  if (g.ok) return `Status: ready to propose. Best Jupiter quote {${g.quoteUsd.id}}, {${g.deviation.id}} below the CoinGecko value, onchain minimum {${g.minOut.id}}.`;
+  if (g.noRoute) return "Status: blocked, not proposed. No swap route fits in one Squads transaction, so Purser does not propose it this run.";
+  return `Status: blocked by the price guard, not proposed. The best route pays {${g.deviation.id}} less than the CoinGecko value${devLimit ? `, beyond the {${devLimit.id}} limit` : ""}, so Purser does not propose it this run.`;
 }
 
 export function templateNote(snap: Snapshot, guards?: NoteGuard[], devLimit?: Fact): string {
@@ -78,7 +80,7 @@ export function templateNote(snap: Snapshot, guards?: NoteGuard[], devLimit?: Fa
     const ready = guards ? idx.filter((i) => guards[i]?.ok) : idx;
     const blocked = guards ? idx.filter((i) => !guards[i]?.ok) : [];
     if (ready.length) parts.push("Proposed for your approval in Squads: " + ready.map(sale).join("; ") + ".");
-    for (const i of blocked) parts.push(`Not proposed: ${sale(i)}. ${legStatus(snap, guards, i, devLimit).replace(/^Blocked by the price guard: t/, "T").replace(/^Blocked: n/, "N")}`);
+    for (const i of blocked) parts.push(`Not proposed: ${sale(i)}. ${legStatus(snap, guards, i, devLimit).replace(/^Status: blocked by the price guard, not proposed\. /, "").replace(/^Status: blocked, not proposed\. /, "")}`);
     if (a.after && ready.length && !a.checks.some((c) => c.id === "runway.after")) parts.push(`That takes runway to {${a.after.runway.id}}.`);
   }
   if (warns.length) parts.push("Also note: " + warns.map((w) => w.text).join(" "));
@@ -98,7 +100,7 @@ Hard rules:
 - Use only facts from the table, checks and plan below. Don't speculate about prices or news.
 - Mention only tokens that appear below.
 - Lead with what needs a decision. If nothing fails, say so plainly.
-- Only a sale marked Ready is proposed for approval. Say plainly that a Blocked sale is not proposed, and why.
+- Only a sale whose status is ready is proposed for approval. Say plainly that a blocked sale is not proposed, and why.
 - Plain sentences, no headings, no bullet points, no greeting or sign-off.
 
 Facts table (id | meaning | value shown):
@@ -107,7 +109,7 @@ ${factLines}
 Policy checks:
 ${checks}
 
-Planned sales (Ready ones go to the signers in Squads; Blocked ones do not):
+Planned sales (ready ones go to the signers in Squads; blocked ones do not):
 ${legs}`;
 }
 

@@ -122,3 +122,10 @@ test("fact ids stay unique after a re-plan drops facts", async () => {
   assert.equal(new Set(L.facts.map((f) => f.id)).size, L.facts.length);
   assert.ok(!L.facts.some((f) => f.id === "F2"));
 });
+
+test("a held token whose name has digits is not a typed number", () => {
+  const holdings = [{ symbol: "B9t9…xQ2k" }, { symbol: "USDC" }] as any;
+  const facts = [{ id: "F1", label: "x", value: 1, unit: "usd" }] as any;
+  assert.ok(verifyNote("B9t9…xQ2k has no price; USDC is {F1}.", { facts, holdings }).ok);
+  assert.ok(!verifyNote("USDC is 5 dollars and {F1}.", { facts, holdings }).ok);
+});
