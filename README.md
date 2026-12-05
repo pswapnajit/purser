@@ -62,7 +62,7 @@ CoinGecko is Purser's price oracle and risk source. Every dollar figure in a run
 
 The CoinGecko price is also the floor for every trade. A Jupiter quote is accepted only if it pays within the policy tolerance of the CoinGecko value, and the swap's onchain minimum output is derived from it.
 
-Plans: `COINGECKO_PLAN=pro` (Analyst/Lite/Pro key, `x-cg-pro-api-key`) is what the live app uses. `demo` works with a free Demo key. `public` needs no key and uses the keyless GeckoTerminal endpoints with the same shapes, so anyone can try Purser locally in a minute. CoinGecko data is attributed next to every place it is shown, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
+Plans: the live app runs on a free Demo key (`COINGECKO_PLAN=demo`, `x-cg-demo-api-key`). `pro` takes an Analyst/Lite/Pro key (`x-cg-pro-api-key`). `public` needs no key and uses the keyless GeckoTerminal endpoints with the same shapes, so anyone can try Purser locally in a minute. CoinGecko data is attributed next to every place it is shown, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
 
 ## How Solana is used
 
