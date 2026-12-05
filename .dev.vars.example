@@ -1,0 +1,18 @@
+# Copy to .dev.vars for `npm run dev` (wrangler reads it). Never commit real keys.
+
+# CoinGecko API. pro = Analyst/Lite/Pro key (pro-api.coingecko.com), demo = free Demo key
+# (api.coingecko.com), public = no key at all (keyless GeckoTerminal endpoints, fine for a quick try).
+COINGECKO_PLAN=public
+COINGECKO_API_KEY=
+
+# Solana RPC. Free Helius key (dashboard.helius.dev) is the easy path; it wins over SOLANA_RPC_URL.
+HELIUS_API_KEY=
+# Without Helius: run `npm run relay` in a second terminal and keep this line.
+SOLANA_RPC_URL=http://127.0.0.1:8899
+
+# Optional: without it Purser writes its note from a fixed template (still fully grounded).
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-haiku-5-5
+
+# Optional: a Discord or Slack-compatible webhook the agent posts new breaches to.
+ALERT_WEBHOOK_URL=

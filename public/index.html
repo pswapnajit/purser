@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Purser · the treasury agent that can propose, but never spend</title>
+<meta name="description" content="Purser watches a Squads multisig treasury with CoinGecko API data, checks it against your policy, and drafts price-guarded rebalance proposals your signers approve. Every number is traceable." />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" />
+<link rel="stylesheet" href="/style.css" />
+<meta property="og:title" content="Purser · a treasury agent for Squads multisigs" />
+<meta property="og:description" content="Checks your treasury policy with CoinGecko data and drafts price-guarded Squads proposals. It can propose, never spend." />
+<meta property="og:image" content="/og.png" />
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <a class="wordmark" href="/">Purser <small>treasury agent for Squads</small></a>
+    <nav class="topnav">
+      <a href="#how">How it works</a>
+      <a href="#watching">Watching</a>
+      <a href="https://github.com/pswapnajit/purser" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="pill">Solana · Squads v4 · CoinGecko API</p>
+      <h1>The treasury officer that can propose, but never spend.</h1>
+      <p class="lede">Point Purser at a Squads multisig. It prices every holding with CoinGecko onchain data, checks your runway, concentration and peg rules, and when one breaks it drafts a sized, price-guarded sale your signers approve in Squads.</p>
+      <form id="run-form" class="run-form" autocomplete="off">
+        <label class="sr-only" for="address">Squads multisig or wallet address</label>
+        <input id="address" name="address" placeholder="Squads multisig or wallet address" spellcheck="false" required />
+        <button class="btn" type="submit" id="run-btn">Check treasury</button>
+      </form>
+      <div class="samples" id="samples"></div>
+      <details class="policy" id="policy">
+        <summary>Policy <span class="fine" id="policy-summary"></span></summary>
+        <div class="policy-grid">
+          <label>Monthly burn (USD)<input type="number" min="0" step="1000" name="monthlyBurnUsd" value="50000" /></label>
+          <label>Minimum runway (months)<input type="number" min="0" step="1" name="minRunwayMonths" value="12" /></label>
+          <label>Max single asset (%)<input type="number" min="1" max="100" step="1" name="maxAssetPct" value="40" /></label>
+          <label>Stablecoin depeg tolerance (%)<input type="number" min="0" step="0.1" name="depegTolerancePct" value="1" /></label>
+          <label>Max share of DEX liquidity per sale (%)<input type="number" min="0.1" step="0.1" name="maxSellPctOfLiquidity" value="2" /></label>
+          <label>Max quote shortfall vs CoinGecko (%)<input type="number" min="0.1" step="0.1" name="maxQuoteDeviationPct" value="1.5" /></label>
+        </div>
+      </details>
+    </div>
+    <aside class="hero-card" aria-label="What Purser guarantees">
+      <div class="stamp">Purser's rules</div>
+      <ol class="rules">
+        <li><b>It never types a number.</b> The model writes words; every figure is a fact read from a recorded CoinGecko or Solana response, or computed from them by a formula you can open.</li>
+        <li><b>It can propose, never spend.</b> A sale becomes a Squads proposal. Nothing moves until your threshold of signers approves it.</li>
+        <li><b>It won't sell below the market.</b> The swap's onchain minimum output is tied to the CoinGecko price, so a bad fill fails instead of executing.</li>
+        <li><b>It keeps watching.</b> Every 30 minutes it re-checks the treasuries it watches and speaks up when one breaks a rule.</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<main class="wrap" id="main">
+  <div id="status" class="status" hidden></div>
+  <section id="result" hidden>
+    <div class="banner" id="banner"></div>
+    <div class="grid">
+      <div class="col-main">
+        <article class="card note-card">
+          <div class="card-head"><h2>Purser's note</h2><span id="note-badge" class="badge"></span></div>
+          <p id="note" class="note"></p>
+          <div class="note-foot"><p class="fine" id="note-meta"></p><a class="cg-attr" href="https://www.coingecko.com/en/api?utm_source=purser&utm_medium=referral" target="_blank" rel="noopener"><span>Data provided by</span><img src="/coingecko-api.svg" alt="CoinGecko API" width="110" height="20" /></a></div>
+        </article>
+        <article class="card" id="legs-card">
+          <div class="card-head"><h2>Proposed sales</h2><span class="fine">Signers approve these in Squads</span></div>
+          <div id="legs"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>Holdings</h2><a class="cg-attr" href="https://www.coingecko.com/en/api?utm_source=purser&utm_medium=referral" target="_blank" rel="noopener"><span>Data provided by</span><img src="/coingecko-api.svg" alt="CoinGecko API" width="110" height="20" /></a></div>
+          <div class="table-wrap"><table id="holdings"></table></div>
+          <p class="fine" id="dust"></p>
+        </article>
+      </div>
+      <div class="col-side">
+        <article class="card">
+          <div class="card-head"><h2>Policy checks</h2></div>
+          <ul id="checks" class="checks"></ul>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>Treasury</h2></div>
+          <dl id="account" class="account"></dl>
+          <button class="btn small ghost" id="watch-btn" type="button">Watch every 30 minutes</button>
+          <p class="fine" id="watch-msg"></p>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>Journal</h2><span class="fine">Past runs</span></div>
+          <ul id="journal" class="journal"></ul>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2>Evidence</h2><span class="fine" id="ev-count"></span></div>
+          <ul id="evidence" class="evidence"></ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="how">
+    <p class="eyebrow">How it works</p>
+    <h2>One run, start to finish</h2>
+    <ol class="steps">
+      <li><b>Read the treasury.</b> Solana RPC: the Squads multisig account (members, threshold, permissions), its vault, the vault's SOL and token accounts.</li>
+      <li><b>Price it.</b> CoinGecko onchain API: price, DEX liquidity and CoinGecko ID for every token in one call; token security (mint and freeze authority, GeckoTerminal score) for the largest positions; the stablecoin category to tell stables apart.</li>
+      <li><b>Check the policy.</b> Runway, single-asset cap, peg, token risk. Plain code, not the model.</li>
+      <li><b>Plan.</b> Sell what's over the cap, then enough to restore runway, most liquid asset first, each sale capped at a share of the token's DEX liquidity.</li>
+      <li><b>Guard.</b> A Jupiter quote is compared with the CoinGecko price; a route that pays too little is refused, and the onchain minimum output is set from the CoinGecko price. The exact swap is simulated from the vault.</li>
+      <li><b>Explain.</b> Claude writes the note with placeholders for numbers; a verifier rejects any draft with a typed digit, an unknown fact or a token the treasury doesn't hold.</li>
+      <li><b>Propose.</b> One click (or a Blink) gives a signer a transaction that creates the Squads vault transaction and its proposal.</li>
+    </ol>
+  </section>
+
+  <section id="watching" class="how">
+    <p class="eyebrow">The agent's own loop</p>
+    <h2>Treasuries Purser is watching</h2>
+    <p class="fine">Every 30 minutes a scheduled run re-checks each one, keeps the run in its journal, and posts to a webhook when a treasury newly breaks a rule.</p>
+    <ul id="watches" class="watches"></ul>
+  </section>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-inner" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <button class="close" id="drawer-close" aria-label="Close">×</button>
+    <div id="drawer-body"></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>Purser is a hackathon project for Long Tail (CoinGecko API × Superteam). It reads public onchain data and builds unsigned transactions; it never holds keys. Not financial advice. Market and onchain data provided by <a href="https://www.coingecko.com/en/api?utm_source=purser&utm_medium=referral" target="_blank" rel="noopener">CoinGecko API</a>; swap routes by Jupiter.</p>
+    <p><a class="cg-attr" href="https://www.coingecko.com/en/api?utm_source=purser&utm_medium=referral" target="_blank" rel="noopener"><span>Data provided by</span><img src="/coingecko-api.svg" alt="CoinGecko API" width="110" height="20" /></a></p>
+  </div>
+</footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
